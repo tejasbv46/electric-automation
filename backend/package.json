@@ -1,0 +1,13 @@
+{
+  "name": "elly-backend-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.cjs"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "lgtv2": "^2.0.0"
+  }
+}
