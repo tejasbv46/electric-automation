@@ -3,6 +3,8 @@ const cors = require('cors');
 const createLgtv = require('lgtv2');
 const fs = require('fs');
 const path = require('path');
+const { createCctvRouter } = require('./cctv/routes.cjs');
+const { catalog } = require('./cctv/providers.cjs');
 
 const KEY_FILE = path.join(process.cwd(), 'tv_key.json');
 
@@ -29,7 +31,28 @@ const lgtv = createLgtv({
 
 const app = express();
 app.use(cors());
+app.use((req, res, next) => {
+  if (req.headers['access-control-request-private-network']) {
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  }
+  next();
+});
 app.use(express.json());
+app.use('/api', createCctvRouter());
+
+app.get('/', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'Elly IoT & Public Camera Backend',
+    camerasLoaded: catalog.cameras.length,
+    note: 'Keep this server running and launch the Flutter app in a second terminal with: flutter run -d chrome',
+    endpoints: ['/api/cctv/health', '/api/cctv/sources', '/api/cctv/nearby', '/api/geocode', '/api/street-level/nearby'],
+  });
+});
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'elly-iot-and-public-cameras-backend' });
+});
 
 lgtv.on('connect', () => {
   console.log('✅ Backend successfully connected and paired with LG TV!');
@@ -55,6 +78,13 @@ app.post('/api/tv/command', (req, res) => {
   });
 });
 
-app.listen(3001, () => {
-  console.log('🚀 Proxy Server running on http://localhost:3001');
+const PORT = Number(process.env.PORT || 3001);
+
+app.listen(PORT, () => {
+  console.log(`🚀 Elly IoT & Public Camera Proxy Server running on http://localhost:${PORT}`);
+  if (process.env.SKIP_CCTV_PRELOAD !== '1') {
+    catalog.ensureLoaded().catch((err) => {
+      console.warn('[CCTV Catalog] Background warmup error:', err?.message || err);
+    });
+  }
 });

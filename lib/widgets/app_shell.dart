@@ -22,6 +22,7 @@ class AppShell extends StatelessWidget {
     (path: '/automations', label: 'Flows', icon: Icons.account_tree_outlined, activeIcon: Icons.account_tree_rounded),
     (path: '/energy', label: 'Energy', icon: Icons.speed_outlined, activeIcon: Icons.speed_rounded),
     (path: '/camera', label: 'Vision', icon: Icons.videocam_outlined, activeIcon: Icons.videocam_rounded),
+    (path: '/public-cameras', label: 'Public Cameras', icon: Icons.public_outlined, activeIcon: Icons.public_rounded),
     (path: '/settings', label: 'Settings', icon: Icons.settings_outlined, activeIcon: Icons.settings_rounded),
   ];
 
@@ -172,25 +173,39 @@ class AppShell extends StatelessWidget {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: currentIdx,
-        height: 66,
-        backgroundColor: isDark
-            ? Colors.black.withValues(alpha: 0.92)
-            : Colors.white.withValues(alpha: 0.95),
-        indicatorColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
-        onDestinationSelected: (idx) => context.go(_tabs[idx].path),
-        destinations: [
-          for (final t in _tabs)
-            NavigationDestination(
-              icon: Icon(t.icon),
-              selectedIcon: Icon(
-                t.activeIcon,
-                color: Theme.of(context).colorScheme.primary,
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return TextStyle(
+              fontSize: 10.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              overflow: TextOverflow.ellipsis,
+            );
+          }),
+        ),
+        child: NavigationBar(
+          selectedIndex: currentIdx,
+          height: 72,
+          backgroundColor: isDark
+              ? Colors.black.withValues(alpha: 0.92)
+              : Colors.white.withValues(alpha: 0.95),
+          indicatorColor:
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+          onDestinationSelected: (idx) => context.go(_tabs[idx].path),
+          destinations: [
+            for (final t in _tabs)
+              NavigationDestination(
+                icon: Icon(t.icon, size: 21),
+                selectedIcon: Icon(
+                  t.activeIcon,
+                  size: 21,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                label: t.label,
               ),
-              label: t.label,
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

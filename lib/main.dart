@@ -15,12 +15,14 @@ import 'screens/device_detail_screen.dart';
 import 'screens/devices_hub_screen.dart';
 import 'screens/energy_screen.dart';
 import 'screens/map_screen.dart';
+import 'screens/public_cameras_screen.dart';
 import 'screens/remotes_screen.dart';
 import 'screens/room_detail_screen.dart';
 import 'screens/rooms_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tv_remote_screen.dart';
 import 'state/home_store.dart';
+import 'state/public_camera_store.dart';
 import 'state/theme_store.dart';
 import 'theme/elly_theme.dart';
 import 'widgets/app_shell.dart';
@@ -52,6 +54,9 @@ final _router = GoRouter(
             path: '/automations', builder: (_, _) => const AutomationsScreen()),
         GoRoute(path: '/energy', builder: (_, _) => const EnergyScreen()),
         GoRoute(path: '/camera', builder: (_, _) => const CameraScreen()),
+        GoRoute(
+            path: '/public-cameras',
+            builder: (_, _) => const PublicCamerasScreen()),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
         GoRoute(
             path: '/settings-users',
@@ -107,11 +112,13 @@ final _router = GoRouter(
 class EllyApp extends StatelessWidget {
   final HomeStore homeStore;
   final ThemeStore themeStore;
+  final PublicCameraStore? publicCameraStore;
 
   const EllyApp({
     super.key,
     required this.homeStore,
     required this.themeStore,
+    this.publicCameraStore,
   });
 
   @override
@@ -120,6 +127,9 @@ class EllyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider.value(value: homeStore),
         ChangeNotifierProvider.value(value: themeStore),
+        ChangeNotifierProvider(
+          create: (_) => publicCameraStore ?? PublicCameraStore(),
+        ),
       ],
       child: Consumer<ThemeStore>(
         builder: (context, theme, _) => MaterialApp.router(
