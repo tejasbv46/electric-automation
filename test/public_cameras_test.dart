@@ -151,14 +151,14 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Verify all 6 destinations exist in NavigationBar in strict order
+    // Verify navigation destinations and order.
     final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
     final labels = navBar.destinations
         .map((d) => (d as NavigationDestination).label)
         .toList();
     expect(
       labels,
-      ['Home', 'Flows', 'Energy', 'Vision', 'Public Cameras', 'Settings'],
+      ['Home', 'Flows', 'Energy', 'Vision', 'Public Cameras', 'Radar', 'Settings'],
     );
 
     // Navigate to Public Cameras tab

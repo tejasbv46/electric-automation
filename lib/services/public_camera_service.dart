@@ -66,7 +66,10 @@ class PublicCameraService {
   static String defaultBaseUrl() {
     if (kIsWeb) {
       final host = Uri.base.host.isNotEmpty ? Uri.base.host : 'localhost';
-      return 'http://$host:3001';
+      if (host == 'localhost' || host == '127.0.0.1') {
+        return 'http://$host:3001';
+      }
+      return Uri.base.origin;
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3001';
