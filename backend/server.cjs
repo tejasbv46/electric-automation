@@ -1,33 +1,43 @@
 const express = require('express');
 const cors = require('cors');
-const createLgtv = require('lgtv2');
 const fs = require('fs');
 const path = require('path');
 const { createCctvRouter } = require('./cctv/routes.cjs');
 const { catalog } = require('./cctv/providers.cjs');
+const { createTrackingRouter } = require('./tracking.cjs');
 
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const KEY_FILE = path.join(process.cwd(), 'tv_key.json');
 
 let savedKey = null;
-if (fs.existsSync(KEY_FILE)) {
+if (!IS_VERCEL && fs.existsSync(KEY_FILE)) {
   try {
     const data = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8'));
     savedKey = data.clientKey;
   } catch (e) {}
 }
 
-console.log('Starting LG TV Proxy Server...');
-
-const lgtv = createLgtv({
-  url: 'wss://192.168.0.109:3001',
-  clientKey: savedKey,
-  wsconfig: { tlsOptions: { rejectUnauthorized: false } },
-  saveKey: (key) => {
-    savedKey = key;
-    fs.writeFileSync(KEY_FILE, JSON.stringify({ clientKey: key }));
-    console.log('🔑 New LG TV Client Key saved successfully!');
-  }
-});
+let lgtv = null;
+if (!IS_VERCEL) {
+  const createLgtv = require('lgtv2');
+  console.log('Starting LG TV Proxy Server...');
+  lgtv = createLgtv({
+    url: 'wss://192.168.0.109:3001',
+    clientKey: savedKey,
+    wsconfig: { tlsOptions: { rejectUnauthorized: false } },
+    saveKey: (key) => {
+      savedKey = key;
+      fs.writeFileSync(KEY_FILE, JSON.stringify({ clientKey: key }));
+      console.log('🔑 New LG TV Client Key saved successfully!');
+    }
+  });
+  lgtv.on('connect', () => {
+    console.log('✅ Backend successfully connected and paired with LG TV!');
+  });
+  lgtv.on('error', err => {
+    console.log('❌ LG TV Error:', err.message);
+  });
+}
 
 const app = express();
 app.use(cors());
@@ -39,6 +49,9 @@ app.use((req, res, next) => {
 });
 app.use(express.json());
 app.use('/api', createCctvRouter());
+const tracking = createTrackingRouter();
+app.use('/api/tracking', tracking);
+process.on('exit', () => tracking.close());
 
 app.get('/', (_req, res) => {
   res.json({
@@ -54,19 +67,14 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'elly-iot-and-public-cameras-backend' });
 });
 
-lgtv.on('connect', () => {
-  console.log('✅ Backend successfully connected and paired with LG TV!');
-});
-
-lgtv.on('error', err => {
-  console.log('❌ LG TV Error:', err.message);
-});
-
 app.post('/api/tv/command', (req, res) => {
   const { uri } = req.body;
   console.log('📥 Received command request from UI:', uri);
   
   if (!uri) return res.status(400).send({ error: 'Missing URI' });
+  if (!lgtv) {
+    return res.status(503).send({ error: 'LG TV local proxy is only available when running locally' });
+  }
   
   lgtv.request(uri, (err, response) => {
     if (err) {
@@ -80,11 +88,15 @@ app.post('/api/tv/command', (req, res) => {
 
 const PORT = Number(process.env.PORT || 3001);
 
-app.listen(PORT, () => {
-  console.log(`🚀 Elly IoT & Public Camera Proxy Server running on http://localhost:${PORT}`);
-  if (process.env.SKIP_CCTV_PRELOAD !== '1') {
-    catalog.ensureLoaded().catch((err) => {
-      console.warn('[CCTV Catalog] Background warmup error:', err?.message || err);
-    });
-  }
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`🚀 Elly IoT & Public Camera Proxy Server running on http://localhost:${PORT}`);
+    if (process.env.SKIP_CCTV_PRELOAD !== '1') {
+      catalog.ensureLoaded().catch((err) => {
+        console.warn('[CCTV Catalog] Background warmup error:', err?.message || err);
+      });
+    }
+  });
+}
+
+module.exports = app;
