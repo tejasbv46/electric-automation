@@ -5,6 +5,7 @@ const path = require('path');
 const { createCctvRouter } = require('./cctv/routes.cjs');
 const { catalog } = require('./cctv/providers.cjs');
 const { createTrackingRouter } = require('./tracking.cjs');
+const { createGatewayRouter } = require('./gateway.cjs');
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const KEY_FILE = path.join(process.cwd(), 'tv_key.json');
@@ -51,7 +52,14 @@ app.use(express.json());
 app.use('/api', createCctvRouter());
 const tracking = createTrackingRouter();
 app.use('/api/tracking', tracking);
-process.on('exit', () => tracking.close());
+const gatewayRouter = IS_VERCEL ? null : createGatewayRouter();
+if (gatewayRouter) {
+  app.use('/api', gatewayRouter);
+}
+process.on('exit', () => {
+  tracking.close();
+  gatewayRouter?.closeAllSessions?.();
+});
 
 app.get('/', (_req, res) => {
   res.json({
@@ -89,8 +97,11 @@ app.post('/api/tv/command', (req, res) => {
 const PORT = Number(process.env.PORT || 3001);
 
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`🚀 Elly IoT & Public Camera Proxy Server running on http://localhost:${PORT}`);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Elly IoT & Multi-TV Gateway Server running on http://localhost:${PORT}`);
+    if (gatewayRouter?.gatewayPin) {
+      console.log(`🔐 LAN Pairing PIN (for phones on Wi-Fi): ${gatewayRouter.gatewayPin}`);
+    }
     if (process.env.SKIP_CCTV_PRELOAD !== '1') {
       catalog.ensureLoaded().catch((err) => {
         console.warn('[CCTV Catalog] Background warmup error:', err?.message || err);
