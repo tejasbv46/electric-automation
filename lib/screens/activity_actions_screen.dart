@@ -1,17 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../models/home_models.dart';
+import '../services/tv/tv_manager.dart';
 import '../state/home_store.dart';
 import '../theme/elly_theme.dart';
 
-class ActivityScreen extends StatelessWidget {
+class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
 
   @override
+  State<ActivityScreen> createState() => _ActivityScreenState();
+}
+
+class _ActivityScreenState extends State<ActivityScreen> {
+  bool _failedOnly = false;
+
+  @override
   Widget build(BuildContext context) {
-    final logs = context.watch<HomeStore>().state.logs;
+    final homeLogs = context.watch<HomeStore>().state.logs;
+    final tvManager = context.watch<TvManager>();
+    final tvLogs = tvManager.logs;
     final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
+
+    final filteredTv = _failedOnly ? tvLogs.where((l) => !l.ok).toList() : tvLogs;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -23,61 +36,147 @@ class ActivityScreen extends StatelessWidget {
               icon: const Icon(Icons.arrow_back_rounded),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Activity Log',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  'Recent events and system actions',
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Activity Log',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    'TV commands, pairing, and system actions',
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
+                ],
+              ),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: () async {
+                final report = tvManager.buildReport();
+                await Clipboard.setData(ClipboardData(text: report));
+                if (context.mounted) {
+                  showEllyToast(context, 'Test report copied to clipboard');
+                }
+              },
+              icon: const Icon(Icons.copy_all_rounded, size: 18),
+              label: const Text('Copy Report'),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('All'),
+              selected: !_failedOnly,
+              onSelected: (_) => setState(() => _failedOnly = false),
+            ),
+            ChoiceChip(
+              label: Text('Failed (${tvLogs.where((l) => !l.ok).length})'),
+              selected: _failedOnly,
+              onSelected: (_) => setState(() => _failedOnly = true),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         GlassCard(
           padding: const EdgeInsets.all(18),
           borderRadius: 28,
-          child: logs.isEmpty
-              ? Text('No recent activity.', style: TextStyle(color: muted))
+          child: filteredTv.isEmpty && (_failedOnly || homeLogs.isEmpty)
+              ? Text(
+                  _failedOnly ? 'No failed TV events.' : 'No recent activity.',
+                  style: TextStyle(color: muted),
+                )
               : Column(
                   children: [
-                    for (final l in logs)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l.time,
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: muted,
+                    for (final l in filteredTv)
+                      InkWell(
+                        onTap: l.ok
+                            ? null
+                            : () {
+                                showDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text('${l.source} — Fix Suggestion'),
+                                    content: Text('${l.text}\n\n${tvManager.explainFailure(l.text)}'),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx),
+                                        child: const Text('OK'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                l.ok ? Icons.check_circle_outline : Icons.error_outline,
+                                size: 16,
+                                color: l.ok ? EllyColors.success : EllyColors.danger,
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                l.text,
+                              const SizedBox(width: 8),
+                              Text(
+                                l.time,
                                 style: TextStyle(
-                                  fontWeight: l.source == LogSource.voice
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: l.source == LogSource.voice
-                                      ? EllyColors.purple
-                                      : null,
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: muted,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  '${l.source}: ${l.text}${l.ok ? "" : " (tap for fix)"}',
+                                  style: TextStyle(
+                                    color: l.ok ? null : EllyColors.danger,
+                                    fontWeight: l.ok ? FontWeight.w500 : FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
+                    if (!_failedOnly)
+                      for (final l in homeLogs)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l.time,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: muted,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  l.text,
+                                  style: TextStyle(
+                                    fontWeight: l.source == LogSource.voice
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: l.source == LogSource.voice
+                                        ? EllyColors.purple
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                   ],
                 ),
         ),

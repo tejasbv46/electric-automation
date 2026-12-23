@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../models/home_models.dart';
 import '../services/ai_chat_service.dart';
+import '../services/tv/tv_manager.dart';
 import '../state/home_store.dart';
 import '../theme/elly_theme.dart';
 
@@ -610,11 +611,39 @@ class SettingsNetworkScreen extends StatelessWidget {
   }
 }
 
-class SettingsGatewaysScreen extends StatelessWidget {
+class SettingsGatewaysScreen extends StatefulWidget {
   const SettingsGatewaysScreen({super.key});
 
   @override
+  State<SettingsGatewaysScreen> createState() => _SettingsGatewaysScreenState();
+}
+
+class _SettingsGatewaysScreenState extends State<SettingsGatewaysScreen> {
+  final _urlCtrl = TextEditingController();
+  final _pinCtrl = TextEditingController();
+  bool _initialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      final tv = context.read<TvManager>();
+      _urlCtrl.text = tv.gateway.gatewayUrl;
+      _pinCtrl.text = tv.gateway.gatewayPin;
+      _initialized = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    _urlCtrl.dispose();
+    _pinCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final tv = context.watch<TvManager>();
     final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
 
     return ListView(
@@ -632,6 +661,80 @@ class SettingsGatewaysScreen extends StatelessWidget {
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
           ],
+        ),
+        const SizedBox(height: 16),
+        GlassCard(
+          borderColor: tv.gatewayOnline == true ? EllyColors.success : EllyColors.purple,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.router_rounded,
+                    color: tv.gatewayOnline == true ? EllyColors.success : EllyColors.purple,
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'PC LAN TV Gateway',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                    ),
+                  ),
+                  Chip(
+                    label: Text(
+                      tv.gatewayOnline == true
+                          ? 'ONLINE'
+                          : tv.gatewayOnline == false
+                              ? 'OFFLINE'
+                              : 'CHECKING',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Connect to the Node gateway (port 3001) on your PC for multi-brand TV discovery, Sony/Vizio/Google TV control, and iPhone/Web access.',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _urlCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Gateway URL',
+                  hintText: 'http://192.168.1.50:3001',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _pinCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: const InputDecoration(
+                  labelText: '6-digit LAN PIN (from PC terminal)',
+                  hintText: '123456',
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: () async {
+                  await tv.gateway.setGatewayUrl(_urlCtrl.text);
+                  await tv.gateway.setGatewayPin(_pinCtrl.text);
+                  final ok = await tv.checkGateway();
+                  if (context.mounted) {
+                    showEllyToast(
+                      context,
+                      ok ? 'PC LAN Gateway connected!' : 'Gateway unreachable at ${_urlCtrl.text}',
+                      isError: !ok,
+                    );
+                  }
+                },
+                icon: const Icon(Icons.link_rounded),
+                label: const Text('Connect & Verify Gateway'),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         GlassCard(
