@@ -23,6 +23,7 @@ class AppShell extends StatelessWidget {
     (path: '/energy', label: 'Energy', icon: Icons.speed_outlined, activeIcon: Icons.speed_rounded),
     (path: '/camera', label: 'Vision', icon: Icons.videocam_outlined, activeIcon: Icons.videocam_rounded),
     (path: '/public-cameras', label: 'Public Cameras', icon: Icons.public_outlined, activeIcon: Icons.public_rounded),
+    (path: '/radar', label: 'Radar', icon: Icons.radar_outlined, activeIcon: Icons.radar),
     (path: '/settings', label: 'Settings', icon: Icons.settings_outlined, activeIcon: Icons.settings_rounded),
   ];
 

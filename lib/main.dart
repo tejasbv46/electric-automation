@@ -21,6 +21,7 @@ import 'screens/room_detail_screen.dart';
 import 'screens/rooms_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tv_remote_screen.dart';
+import 'screens/transport_radar_screen.dart';
 import 'state/home_store.dart';
 import 'state/public_camera_store.dart';
 import 'state/theme_store.dart';
@@ -57,6 +58,7 @@ final _router = GoRouter(
         GoRoute(
             path: '/public-cameras',
             builder: (_, _) => const PublicCamerasScreen()),
+        GoRoute(path: '/radar', builder: (_, _) => const TransportRadarScreen()),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
         GoRoute(
             path: '/settings-users',
