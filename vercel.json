@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "outputDirectory": "build/web",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

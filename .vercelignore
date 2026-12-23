@@ -1,0 +1,16 @@
+.dart_tool
+.idea
+.flutter-plugins-dependencies
+android
+ios
+windows
+linux
+macos
+test
+lib
+backend/node_modules
+backend/tv_key.json
+build/app
+build/flutter_assets
+build/windows
+*.iml

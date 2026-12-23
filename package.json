@@ -1,0 +1,10 @@
+{
+  "name": "elly-flutter-vercel",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "lgtv2": "^2.0.0"
+  }
+}
